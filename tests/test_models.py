@@ -179,15 +179,4 @@ def test_library_book_cache_round_trip():
         library_name="Test Library",
     )
 
-    assert LibraryBook.from_dict(book.to_dict()) == LibraryBook(
-        title="Test Book",
-        author="Test Author",
-        due_date=date(2025, 7, 1),
-        isbn=None,
-        barcode=None,
-        image_url="https://example.com/cover.jpg",
-        renewable=False,
-        renewal_count=2,
-        fine_amount=1.5,
-        library_name="Test Library",
-    )
+    assert LibraryBook.from_dict(book.to_dict()) == book
