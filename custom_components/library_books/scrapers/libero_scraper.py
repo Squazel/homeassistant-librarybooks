@@ -23,7 +23,12 @@ class LiberoLibraryScraper(BaseLibraryScraper):
     """
     
     # Libero-specific endpoints
-    LOGIN_ENDPOINT = "/libero/WebOpac.cls"
+
+    #LOGIN_ENDPOINT = "/libero/WebOpac.cls"
+    # /libero/WebOpac.cls is behind a Cloudflare managed challenge (403 "Just a moment...").
+    # WebopacOpenURL.cls serves the same MEMLOGIN action and is not challenged.
+    LOGIN_ENDPOINT = "/libero/WebopacOpenURL.cls"
+    
     API_ENDPOINT = "/libero/member/self/api.v1.cls"
     
     def __init__(self, library_url: str, username: str, password: str, **kwargs):
@@ -52,9 +57,26 @@ class LiberoLibraryScraper(BaseLibraryScraper):
                 }
                 
                 _LOGGER.debug(f"Attempting login...")
-                response = self.session.post(login_url, params=login_params, allow_redirects=True)
+                response = self.session.post(
+                    login_url, params=login_params, allow_redirects=False, timeout=30
+                )
                 _LOGGER.debug(f"Login response status: {response.status_code}")
-                
+
+                # Libero answers a login with a 302 back to WebOpac.cls; on rejection the
+                # Location carries error=<CODE>.
+                if response.is_redirect:
+                    location = response.headers.get("Location", "")
+                    if "error=" in location:
+                        _LOGGER.error(
+                                f"Libero rejected the login: {location.rsplit('error=', 1)[-1]}"
+                        )
+                        return False
+                    # Do not follow the redirect: it targets the challenged WebOpac.cls page.
+                    # Confirm the new session against the API instead.
+                    api_url = f"{self.library_url.rstrip('/')}{self.API_ENDPOINT}"
+                    check = self.session.get(api_url, timeout=30)
+                    return check.status_code == 200
+
                 return response.status_code == 200
             
             loop = asyncio.get_running_loop()
