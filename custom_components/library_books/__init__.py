@@ -1,5 +1,8 @@
 """The Library Books integration."""
 from datetime import timedelta
+import logging
+
+_LOGGER = logging.getLogger(__name__)
 
 # Try importing Home Assistant components, but don't fail if they're not available
 # This keeps your tests working while still supporting Home Assistant integration
@@ -7,6 +10,9 @@ try:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from homeassistant.const import Platform
+    from homeassistant.helpers.storage import Store
+
+    from .models import LibraryBook
     
     PLATFORMS = [Platform.CALENDAR, Platform.SENSOR]
     
@@ -28,24 +34,37 @@ try:
             scraper = LiberoLibraryScraper(library_url, username, password)
         else:
             return False
-        
-        # Create coordinator and store in hass data
+
+        store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        cached = await store.async_load() or {}
+        cached_books: list[LibraryBook] = []
+        for item in cached.get("books", []):
+            try:
+                cached_books.append(LibraryBook.from_dict(item))
+            except (KeyError, TypeError, ValueError):
+                _LOGGER.warning(
+                    "Discarding invalid cached library book entry: %s", item
+                )
+                break
+
         coordinator = LibraryBooksCoordinator(
             hass,
             scraper,
             name=f"Library Books - {name}",
+            store=store,
+            initial_books=cached_books,
+            initial_fetched=cached.get("fetched_at"),
             update_interval=timedelta(hours=6),
         )
-        
-        # Update the coordinator's data for the first time
-        await coordinator.async_config_entry_first_refresh()
-        
-        # Store the coordinator directly in hass.data
         hass.data.setdefault(DOMAIN, {})
         hass.data[DOMAIN][entry.entry_id] = coordinator
-        
+
         await hass.config_entries.async_forward_entry_setups(
             entry, ["sensor", "calendar"]
+        )
+
+        entry.async_create_background_task(
+            hass, coordinator.async_refresh(), f"library_books refresh {name}"
         )
         return True
     
