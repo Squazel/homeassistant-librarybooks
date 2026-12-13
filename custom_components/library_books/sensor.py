@@ -63,21 +63,27 @@ class LibraryBooksTotalSensor(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> Dict[str, Any]:
         """Return additional attributes about the books."""
-        if not self.coordinator.data:
-            return {}
-            
-        return {
-            "books": [
-                {
-                    "title": book.title,
-                    "author": book.author,
-                    "due_date": book.due_date.isoformat(),
-                    "is_overdue": book.is_overdue,
-                    "days_until_due": book.days_until_due,
-                }
-                for book in self.coordinator.data
-            ]
+        attributes: Dict[str, Any] = {
+            "last_fetched": (
+                self.coordinator.last_fetched.isoformat()
+                if self.coordinator.last_fetched
+                else None
+            ),
         }
+        if not self.coordinator.data:
+            return attributes
+
+        attributes["books"] = [
+            {
+                "title": book.title,
+                "author": book.author,
+                "due_date": book.due_date.isoformat(),
+                "is_overdue": book.is_overdue,
+                "days_until_due": book.days_until_due,
+            }
+            for book in self.coordinator.data
+        ]
+        return attributes
 
 class LibraryBooksOverdueSensor(CoordinatorEntity, SensorEntity):
     """Sensor tracking number of overdue books."""
@@ -111,17 +117,24 @@ class LibraryBooksOverdueSensor(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> Dict[str, Any]:
         """Return additional attributes about overdue books."""
-        if not self.coordinator.data:
-            return {}
-            
-        return {
-            "overdue_books": [
-                {
-                    "title": book.title,
-                    "author": book.author,
-                    "due_date": book.due_date.isoformat(),
-                    "days_overdue": abs(book.days_until_due),
-                }
-                for book in self.coordinator.data if book.is_overdue
-            ]
+        attributes: Dict[str, Any] = {
+            "last_fetched": (
+                self.coordinator.last_fetched.isoformat()
+                if self.coordinator.last_fetched
+                else None
+            ),
         }
+        if not self.coordinator.data:
+            return attributes
+
+        attributes["overdue_books"] = [
+            {
+                "title": book.title,
+                "author": book.author,
+                "due_date": book.due_date.isoformat(),
+                "days_overdue": abs(book.days_until_due),
+            }
+            for book in self.coordinator.data
+            if book.is_overdue
+        ]
+        return attributes

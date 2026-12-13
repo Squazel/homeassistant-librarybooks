@@ -88,6 +88,11 @@ class LibraryBooksCalendar(CalendarEntity):
         """Return entity specific state attributes."""
         return {
             "library_name": self._library_name,
+            "last_fetched": (
+                self.coordinator.last_fetched.isoformat()
+                if self.coordinator.last_fetched
+                else None
+            ),
         }
 
     @property
