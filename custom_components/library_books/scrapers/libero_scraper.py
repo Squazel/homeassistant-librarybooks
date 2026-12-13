@@ -24,7 +24,6 @@ class LiberoLibraryScraper(BaseLibraryScraper):
     
     # Libero-specific endpoints
 
-    #LOGIN_ENDPOINT = "/libero/WebOpac.cls"
     # /libero/WebOpac.cls is behind a Cloudflare managed challenge (403 "Just a moment...").
     # WebopacOpenURL.cls serves the same MEMLOGIN action and is not challenged.
     LOGIN_ENDPOINT = "/libero/WebopacOpenURL.cls"
@@ -107,7 +106,7 @@ class LiberoLibraryScraper(BaseLibraryScraper):
                 api_url = f"{self.library_url.rstrip('/')}{self.API_ENDPOINT}"
                 _LOGGER.debug(f"Requesting API data from: {api_url}")
                 
-                response = self.session.get(api_url)
+                response = self.session.get(api_url, timeout=30)
                 
                 if response.status_code == 200:
                     return response.json()
